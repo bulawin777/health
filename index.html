@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Здоровье">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#f2f2f7">
+<title>Здоровье</title>
+<style>
+:root{--bg:#f2f2f7;--card:#fff;--tx:#1c1c1e;--tx2:#8e8e93;--line:#e5e5ea;--blue:#0a84ff;--green:#30b050;--red:#ff3b30;--orange:#ff9500;--r:22px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px 60px;max-width:560px;margin:0 auto}
+h1{font-size:34px;font-weight:800;letter-spacing:-.5px;margin:12px 4px 2px}
+.sub{color:var(--tx2);margin:0 4px 18px;font-size:15px}
+.card{background:var(--card);border-radius:var(--r);padding:18px;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--tx2);margin:0 0 12px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--bg);border-radius:18px;padding:14px;border:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.tile .l{font-size:13px;color:var(--tx2)}
+.tile .n{font-size:38px;font-weight:700;letter-spacing:-1px;line-height:1.1;margin-top:4px}
+.tile .u{font-size:14px;color:var(--tx2);font-weight:500;letter-spacing:0}
+.badge{font-size:11px;background:#fff4e0;color:#b36b00;border-radius:8px;padding:2px 7px;text-transform:none;letter-spacing:0;font-weight:600}
+.note{font-size:13px;color:var(--tx2);margin-top:10px}
+button.pill,.pill{border:0;border-radius:14px;background:var(--blue);color:#fff;font:600 16px inherit;font-family:inherit;padding:12px 18px;cursor:pointer}
+.pill.gray{background:var(--bg);color:var(--blue)}
+.pill.full{width:100%;margin-top:10px}
+.pill:disabled{opacity:.4}
+input,select,textarea{font:inherit;font-size:17px;border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:#fff;color:var(--tx);width:100%;min-width:0}
+textarea{resize:vertical;min-height:60px}
+.row{display:flex;gap:8px;margin-top:8px}
+.row>*{flex:1}
+label.s{font-size:12px;color:var(--tx2);display:block;margin:10px 2px 4px}
+.med{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.med:first-of-type{border-top:0}
+.chk{width:30px;height:30px;border-radius:50%;border:2px solid #c7c7cc;background:#fff;flex:none;display:grid;place-items:center;cursor:pointer;padding:0}
+.chk.on{background:var(--green);border-color:var(--green)}
+.chk.on::after{content:"";width:8px;height:14px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.med b{display:block;font-weight:600}.med span{color:var(--tx2);font-size:14px}
+.big{display:flex;align-items:baseline;gap:8px}
+.big .n{font-size:44px;font-weight:800;letter-spacing:-1.5px}
+.list{margin-top:10px}
+.li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.li small{color:var(--tx2);display:block}
+.x{border:0;background:none;color:var(--tx2);font-size:20px;cursor:pointer;padding:0 4px}
+.photo{width:100%;border-radius:16px;margin-top:10px;display:block}
+.dim{opacity:.55}
+.soon{display:flex;gap:12px;align-items:center}
+.soon .ic{font-size:30px}
+#st{position:fixed;left:0;right:0;bottom:12px;text-align:center;pointer-events:none}
+#st span{background:rgba(28,28,30,.85);color:#fff;font-size:13px;padding:7px 14px;border-radius:14px;display:none}
+dialog{border:0;border-radius:24px;padding:20px;width:min(92vw,420px)}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<h1>Здоровье</h1>
+<p class="sub" id="today"></p>
+
+<div class="card" id="c-garmin"></div>
+<div class="card" id="c-meds"></div>
+<div class="card" id="c-train"></div>
+<div class="card" id="c-bp"></div>
+<div class="card" id="c-labs"></div>
+<div class="card" id="c-weight"></div>
+<div class="card" id="c-mood"></div>
+<div class="card" id="c-food"></div>
+
+<dialog id="dlg"></dialog>
+<div id="st"><span id="stt"></span></div>
+
+<script>
+(function(){
+"use strict";
+var S={}, col=null, assets=null, LS="health-v1";
+var MONTHS=["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+var DOW=["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"];
+
+function dkey(d){d=d||new Date();return d.toLocaleDateString("sv")}
+function nowLocal(){var d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
+function fmt(iso){var d=new Date(iso);if(isNaN(d))return iso;return d.getDate()+" "+MONTHS[d.getMonth()]+", "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")}
+function h(tag,attrs,kids){var e=document.createElement(tag);for(var k in (attrs||{})){var v=attrs[k];if(k==="class")e.className=v;else if(k==="text")e.textContent=v;else if(k.slice(0,2)==="on")e.addEventListener(k.slice(2),v);else if(v!==false&&v!==null&&v!==undefined)e.setAttribute(k,v)}
+ [].concat(kids||[]).forEach(function(c){if(c==null)return;e.appendChild(typeof c==="string"?document.createTextNode(c):c)});return e}
+function toast(t){var s=document.getElementById("stt");s.textContent=t;s.style.display="inline-block";clearTimeout(toast.t);toast.t=setTimeout(function(){s.style.display="none"},2200)}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,5)}
+
+/* ---------- хранилище ---------- */
+function loadLocal(){try{S=JSON.parse(localStorage.getItem(LS)||"{}")}catch(e){S={}}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+function put(id,data){S[id]=data;saveLocal();render();
+ if(col){col.doc(id).set(data).catch(function(){toast("Не удалось сохранить в облако")})}}
+function del(id){delete S[id];saveLocal();render();if(col){col.doc(id).delete().catch(function(){})}}
+function ids(prefix){return Object.keys(S).filter(function(k){return k.indexOf(prefix)===0})}
+function listBy(prefix,field){return ids(prefix).map(function(k){var o=Object.assign({_id:k},S[k]);return o}).sort(function(a,b){return String(b[field]).localeCompare(String(a[field]))})}
+
+/* ---------- Garmin ---------- */
+var SAMPLE={hr:72,rhr:58,sleep:7.4,steps:8240};
+function garminNow(){var l=listBy("garmin-","_id");return l.length?l[0]:null}
+function openGarmin(){
+ var g=garminNow()||{};var f={};
+ var d=document.getElementById("dlg");d.textContent="";
+ function inp(key,label,step){var i=h("input",{type:"number",inputmode:"decimal",step:step||"1",value:g[key]!=null&&g.fake!==true?g[key]:""});f[key]=i;return [h("label",{class:"s",text:label}),i]}
+ d.appendChild(h("h2",{text:"Данные Garmin за сегодня"}));
+ [].concat(inp("hr","Пульс сейчас, уд/мин"),inp("rhr","Пульс покоя, уд/мин"),inp("sleep","Сон, часов","0.1"),inp("steps","Шаги")).forEach(function(n){d.appendChild(n)});
+ d.appendChild(h("p",{class:"note",text:"Пока вводим вручную. Автозагрузку из Garmin подключим следующим шагом."}));
+ d.appendChild(h("button",{class:"pill full",text:"Сохранить",onclick:function(){
+  var o={};["hr","rhr","sleep","steps"].forEach(function(k){var v=parseFloat(String(f[k].value).replace(",","."));if(!isNaN(v))o[k]=v});
+  put("garmin-"+dkey(),o);d.close();toast("Сохранено")}}));
+ d.appendChild(h("button",{class:"pill gray full",text:"Отмена",onclick:function(){d.close()}}));
+ d.showModal();
+}
+function renderGarmin(){
+ var c=document.getElementById("c-garmin");c.textContent="";
+ var g=garminNow(),demo=!g,v=g||SAMPLE;
+ c.appendChild(h("h2",{},[h("span",{text:"Garmin"}),demo?h("span",{class:"badge",text:"пример"}):null]));
+ var items=[["Пульс",v.hr,"уд/мин"],["Пульс покоя",v.rhr,"уд/мин"],["Сон",v.sleep,"ч"],["Шаги",v.steps!=null?Number(v.steps).toLocaleString("ru-RU"):null,""]];
+ var grid=h("div",{class:"grid"});
+ items.forEach(function(it){grid.appendChild(h("button",{class:"tile"+(demo?" dim":""),onclick:openGarmin},[h("div",{class:"l",text:it[0]}),h("div",{class:"n"},[it[1]!=null?String(it[1]).replace(".",","):"—",h("span",{class:"u",text:it[2]?" "+it[2]:""})])]))});
+ c.appendChild(grid);
+ c.appendChild(h("div",{class:"note",text:demo?"Это пример. Нажмите на любую плитку и введите свои цифры.":"Нажмите на плитку, чтобы поправить цифры."}));
+}
+
+/* ---------- Лекарства ---------- */
+function medList(){return (S.meds&&S.meds.items)||[]}
+function renderMeds(){
+ var c=document.getElementById("c-meds");c.textContent="";
+ var items=medList(),key="medlog-"+dkey(),log=(S[key]&&S[key].taken)||{};
+ var done=items.filter(function(m){return log[m.id]}).length;
+ c.appendChild(h("h2",{},[h("span",{text:"Лекарства сегодня"}),h("span",{text:items.length?done+" из "+items.length:""})]));
+ if(!items.length)c.appendChild(h("p",{class:"note",text:"Список пока пуст. Нажмите «Изменить список» и добавьте свои лекарства один раз."}));
+ items.forEach(function(m){
+  var on=!!log[m.id];
+  c.appendChild(h("div",{class:"med"},[
+   h("button",{class:"chk"+(on?" on":""),"aria-label":"Выпил: "+m.name,onclick:function(){var t=Object.assign({},log);if(t[m.id])delete t[m.id];else t[m.id]=true;put(key,{taken:t})}}),
+   h("div",{},[h("b",{text:m.name}),m.dose?h("span",{text:m.dose}):null])]))});
+ c.appendChild(h("button",{class:"pill gray full",text:"Изменить список",onclick:editMeds}));
+}
+function editMeds(){
+ var d=document.getElementById("dlg");d.textContent="";
+ var work=medList().map(function(m){return Object.assign({},m)});
+ var box=h("div");
+ function draw(){box.textContent="";work.forEach(function(m,i){
+  box.appendChild(h("div",{class:"row"},[
+   h("input",{placeholder:"Название",value:m.name,oninput:function(e){m.name=e.target.value}}),
+   h("input",{placeholder:"Доза, когда",value:m.dose||"",oninput:function(e){m.dose=e.target.value}}),
+   h("button",{class:"x",style:"flex:none","aria-label":"Удалить",text:"✕",onclick:function(){work.splice(i,1);draw()}})]))})}
+ draw();
+ d.appendChild(h("h2",{text:"Мои лекарства"}));d.appendChild(box);
+ d.appendChild(h("button",{class:"pill gray full",text:"+ Добавить лекарство",onclick:function(){work.push({id:uid(),name:"",dose:""});draw()}}));
+ d.appendChild(h("button",{class:"pill full",text:"Сохранить",onclick:function(){put("meds",{items:work.filter(function(m){return m.name.trim()})});d.close()}}));
+ d.appendChild(h("button",{class:"pill gray full",text:"Отмена",onclick:function(){d.close()}}));
+ d.showModal();
+}
+
+/* ---------- Фото ---------- */
+function shrink(file){return new Promise(function(res){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var m=720,k=Math.min(1,m/Math.max(im.width,im.height));var c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",0.7))};im.onerror=function(){res(null)};im.src=r.result};r.onerror=function(){res(null)};r.readAsDataURL(file)})}
+function uploadPhoto(file){
+ if(!assets){toast("Сохраняю фото…");return shrink(file)}
+ toast("Загружаю фото…");
+ return assets.upload(file).then(function(r){return r.id}).catch(function(){toast("Не удалось загрузить фото");return null});
+}
+
+/* ---------- Тренировки ---------- */
+function renderTrain(){
+ var c=document.getElementById("c-train");c.textContent="";
+ c.appendChild(h("h2",{text:"Тренировки"}));
+ var type=h("select",{},["Ходьба","Бег","Силовая","Другое"].map(function(t){return h("option",{text:t})}));
+ var min=h("input",{type:"number",inputmode:"numeric",placeholder:"Минут"});
+ var spd=h("input",{type:"number",inputmode:"decimal",step:"0.1",placeholder:"Скорость, км/ч"});
+ var ex=h("textarea",{placeholder:"Упражнения, например: жим лёжа 4×10, 60 кг"});
+ var ph=h("input",{type:"file",accept:"image/*"});
+ c.appendChild(type);
+ c.appendChild(h("div",{class:"row"},[min,spd]));
+ c.appendChild(h("div",{class:"row"},[ex]));
+ c.appendChild(h("label",{class:"s",text:"Фото экрана беговой (по желанию)"}));c.appendChild(ph);
+ c.appendChild(h("button",{class:"pill full",text:"Записать тренировку",onclick:function(){
+  var go=function(pid){put("wk-"+uid(),{at:nowLocal(),type:type.value,min:parseFloat(min.value)||null,speed:parseFloat(String(spd.value).replace(",","."))||null,ex:ex.value.trim(),photo:pid||null});toast("Записано")};
+  if(ph.files&&ph.files[0])uploadPhoto(ph.files[0]).then(go);else go(null)}}));
+ c.appendChild(h("div",{class:"note",text:"Фото сохраняется вместе с записью. Распознавание цифр с экрана добавим следующим шагом."}));
+ var l=listBy("wk-","at").slice(0,4);
+ if(l.length){var ul=h("div",{class:"list"});l.forEach(function(w){
+  var parts=[w.min?w.min+" мин":null,w.speed?w.speed+" км/ч":null].filter(Boolean).join(" · ");
+  ul.appendChild(h("div",{class:"li"},[h("div",{},[h("b",{text:w.type+(parts?" — "+parts:"")}),h("small",{text:fmt(w.at)+(w.ex?" · "+w.ex:"")})]),h("button",{class:"x","aria-label":"Удалить",text:"✕",onclick:function(){del(w._id)}})]))});c.appendChild(ul)}
+}
+
+/* ---------- Давление ---------- */
+function bpState(s,d){if(s>=140||d>=90)return["повышено",var_("--red")];if(s>=130||d>=85)return["чуть выше нормы",var_("--orange")];return["в норме",var_("--green")]}
+function var_(n){return getComputedStyle(document.documentElement).getPropertyValue(n)}
+function renderBP(){
+ var c=document.getElementById("c-bp");c.textContent="";
+ c.appendChild(h("h2",{text:"Давление и пульс"}));
+ var l=listBy("bp-","at"),last=l[0];
+ if(last){var st=bpState(last.sys,last.dia);
+  c.appendChild(h("div",{class:"big"},[h("span",{class:"n",text:last.sys+"/"+last.dia}),h("span",{class:"u",text:"пульс "+(last.pulse||"—")})]));
+  c.appendChild(h("div",{class:"note",style:"color:"+st[1],text:st[0]+" · "+fmt(last.at)}))}
+ else c.appendChild(h("p",{class:"note",text:"Замеров пока нет."}));
+ var s=h("input",{type:"number",inputmode:"numeric",placeholder:"Верхнее"});
+ var d=h("input",{type:"number",inputmode:"numeric",placeholder:"Нижнее"});
+ var p=h("input",{type:"number",inputmode:"numeric",placeholder:"Пульс"});
+ var t=h("input",{type:"datetime-local",value:nowLocal()});
+ c.appendChild(h("div",{class:"row",style:"margin-top:14px"},[s,d,p]));
+ c.appendChild(h("label",{class:"s",text:"Дата и время замера"}));c.appendChild(t);
+ c.appendChild(h("button",{class:"pill full",text:"Сохранить замер",onclick:function(){
+  var a=parseInt(s.value),b=parseInt(d.value);if(!a||!b){toast("Введите верхнее и нижнее");return}
+  put("bp-"+uid(),{sys:a,dia:b,pulse:parseInt(p.value)||null,at:t.value||nowLocal()});toast("Сохранено")}}));
+ if(l.length>1){var ul=h("div",{class:"list"});l.slice(1,5).forEach(function(x){
+  ul.appendChild(h("div",{class:"li"},[h("div",{},[h("b",{text:x.sys+"/"+x.dia+(x.pulse?" · пульс "+x.pulse:"")}),h("small",{text:fmt(x.at)})]),h("button",{class:"x","aria-label":"Удалить",text:"✕",onclick:function(){del(x._id)}})]))});c.appendChild(ul)}
+}
+
+/* ---------- Анализы ---------- */
+function renderLabs(){
+ var c=document.getElementById("c-labs");c.textContent="";
+ c.appendChild(h("h2",{text:"Анализы"}));
+ c.appendChild(h("div",{class:"soon"},[h("div",{class:"ic",text:"🧪"}),h("div",{},[h("b",{text:"«Мед трекер» подключим на шаге 2"}),h("div",{class:"note",style:"margin:2px 0 0",text:"Мне понадобится файл HealthTracker.jsx или список ваших анализов — покажете, и я перенесу их сюда."})])]));
+}
+
+/* ---------- Вес и фото ---------- */
+function renderWeight(){
+ var c=document.getElementById("c-weight");c.textContent="";
+ c.appendChild(h("h2",{text:"Вес и фото"}));
+ var l=listBy("w-","at"),last=l[0];
+ if(last){var delta=l[1]?(last.kg-l[1].kg):null;
+  c.appendChild(h("div",{class:"big"},[h("span",{class:"n",text:String(last.kg).replace(".",",")}),h("span",{class:"u",text:"кг"}),delta!=null&&delta!==0?h("span",{class:"u",text:(delta>0?"+":"−")+Math.abs(delta).toFixed(1).replace(".",",")}):null]));
+  c.appendChild(h("div",{class:"note",text:fmt(last.at)}));
+  var wp=l.filter(function(x){return x.photo})[0];if(wp)c.appendChild(h("img",{class:"photo",src:(String(wp.photo).indexOf("data:")===0?wp.photo:"/_blob/"+wp.photo),alt:"Фото"}))}
+ else c.appendChild(h("p",{class:"note",text:"Замеров веса пока нет."}));
+ var kg=h("input",{type:"number",inputmode:"decimal",step:"0.1",placeholder:"Вес, кг"});
+ var ph=h("input",{type:"file",accept:"image/*"});
+ c.appendChild(h("div",{class:"row",style:"margin-top:14px"},[kg]));
+ c.appendChild(h("label",{class:"s",text:"Фото раз в неделю (по желанию)"}));c.appendChild(ph);
+ c.appendChild(h("button",{class:"pill full",text:"Сохранить",onclick:function(){
+  var v=parseFloat(String(kg.value).replace(",","."));if(!v){toast("Введите вес");return}
+  var go=function(pid){put("w-"+uid(),{kg:v,at:nowLocal(),photo:pid||null});toast("Сохранено")};
+  if(ph.files&&ph.files[0])uploadPhoto(ph.files[0]).then(go);else go(null)}}));
+ if(l.length>1){var ul=h("div",{class:"list"});l.slice(1,5).forEach(function(x){
+  ul.appendChild(h("div",{class:"li"},[h("div",{},[h("b",{text:String(x.kg).replace(".",",")+" кг"}),h("small",{text:fmt(x.at)+(x.photo?" · с фото":"")})]),h("button",{class:"x","aria-label":"Удалить",text:"✕",onclick:function(){del(x._id)}})]))});c.appendChild(ul)}
+}
+
+/* ---------- Самочувствие и питание (запись на выбранный день) ---------- */
+var dayPick={mood:null,food:null};
+function dayCard(cardId,prefix,title,withRating,placeholder,saveText){
+ var c=document.getElementById(cardId);c.textContent="";
+ var day=dayPick[prefix]||dkey(),rec=S[prefix+"-"+day]||{};
+ c.appendChild(h("h2",{text:title}));
+ var dt=h("input",{type:"date",value:day,onchange:function(e){dayPick[prefix]=e.target.value||dkey();dayCard(cardId,prefix,title,withRating,placeholder,saveText)}});
+ c.appendChild(h("label",{class:"s",text:"День"}));c.appendChild(dt);
+ var rating=rec.rating||0,btns=[];
+ if(withRating){
+  c.appendChild(h("label",{class:"s",text:"Оценка дня: 1 — плохо, 5 — отлично"}));
+  var rw=h("div",{class:"row"});
+  [1,2,3,4,5].forEach(function(n){var b=h("button",{class:"pill "+(n===rating?"":"gray"),text:String(n),onclick:function(){rating=n;btns.forEach(function(x,i){x.className="pill "+(i+1===rating?"":"gray")})}});btns.push(b);rw.appendChild(b)});
+  c.appendChild(rw)}
+ var ta=h("textarea",{placeholder:placeholder,style:"min-height:110px;margin-top:10px"});ta.value=rec.text||"";
+ c.appendChild(ta);
+ c.appendChild(h("button",{class:"pill full",text:"Сохранить",onclick:function(){
+  var o={text:ta.value.trim()};if(withRating)o.rating=rating||null;
+  put(prefix+"-"+day,o);toast("Сохранено")}}));
+ var l=listBy(prefix+"-","_id").filter(function(x){return x._id!==prefix+"-"+day&&(x.text||x.rating)}).slice(0,3);
+ if(l.length){var ul=h("div",{class:"list"});l.forEach(function(x){
+  var d=x._id.slice(prefix.length+1).split("-");
+  var label=parseInt(d[2],10)+" "+MONTHS[parseInt(d[1],10)-1];
+  ul.appendChild(h("div",{class:"li"},[h("div",{},[h("b",{text:label+(x.rating?" · "+x.rating+"/5":"")}),h("small",{text:x.text||""})]),h("button",{class:"x","aria-label":"Удалить",text:"✕",onclick:function(){del(x._id)}})]))});c.appendChild(ul)}
+}
+function renderMood(){dayCard("c-mood","mood","Самочувствие за день",true,"Как я себя чувствовал в течение дня: энергия, сон, настроение, что беспокоило…")}
+function renderFood(){dayCard("c-food","food","Питание",false,"Что ел за день: завтрак, обед, ужин, перекусы, вода. Можно в свободной форме.")}
+
+function render(){
+ var n=new Date();document.getElementById("today").textContent=DOW[n.getDay()][0].toUpperCase()+DOW[n.getDay()].slice(1)+", "+n.getDate()+" "+MONTHS[n.getMonth()];
+ renderGarmin();renderMeds();renderTrain();renderBP();renderLabs();renderWeight();renderMood();renderFood();
+}
+/* не перерисовываем форму, пока человек что-то вводит в неё */
+var _r=render;render=function(){var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&!document.getElementById("dlg").open){return}_r()};
+
+/* ---------- запуск ---------- */
+loadLocal();_r();
+
+(async function(){
+ try{
+  var user=await claude.use("user"), db=await claude.use("db");
+  assets=await claude.use("assets");
+  if(!user||!db)return;
+  var id=await user.id();
+  col=db.collection("data/users/"+id);
+  col.onSnapshot(function(snap){
+   var docs=snap.docs||[];var cloud={};
+   docs.forEach(function(d){cloud[d.id]=(typeof d.data==="function"?d.data():d.data)||{}});
+   if(docs.length||Object.keys(S).length===0){S=cloud}
+   else{Object.keys(S).forEach(function(k){col.doc(k).set(S[k])})}
+   saveLocal();_r();
+  });
+ }catch(e){}
+})();
+})();
+</script>
+</body>
+</html>
