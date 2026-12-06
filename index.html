@@ -101,6 +101,31 @@ function listBy(prefix,field){return ids(prefix).map(function(k){var o=Object.as
 
 /* ---------- Garmin ---------- */
 var SAMPLE={hr:72,rhr:58,sleep:7.4,steps:8240};
+/* ---------- Синхронизация с часами (через Apple Здоровье и Команды) ---------- */
+var HK="health-key",HS="health-sync";
+function getKey(){try{return localStorage.getItem(HK)||""}catch(e){return""}}
+function syncWatch(quiet){
+ var key=getKey();if(!key||typeof fetch!=="function")return Promise.resolve(null);
+ return fetch("/api/health?days=14",{headers:{"x-key":key},cache:"no-store"}).then(function(r){
+  if(r.status===401){if(!quiet)toast("Ключ не подошёл");return"bad"}
+  if(!r.ok){if(!quiet)toast("Сервер пока не отвечает");return null}
+  return r.json().then(function(j){var n=0;
+   Object.keys(j.days||{}).forEach(function(d){var v=j.days[d],o={};["hr","rhr","sleep","steps"].forEach(function(f){if(v[f]!=null)o[f]=v[f]});
+    if(Object.keys(o).length){S["garmin-"+d]=Object.assign({},S["garmin-"+d]||{},o,{src:"watch"});n++}});
+   try{localStorage.setItem(HS,new Date().toISOString())}catch(e){}
+   saveLocal();_r();return n})}).catch(function(){return null});
+}
+function connectWatch(){dlgOpen(function(d){
+ d.appendChild(h("h2",{text:"Подключить часы"}));
+ d.appendChild(h("p",{class:"note",text:"Вставьте ключ, который я дала в чате. Он нужен, чтобы данные с часов приходили только к вам."}));
+ var inp=h("input",{type:"password",placeholder:"Ключ",value:getKey(),autocomplete:"off"});d.appendChild(inp);
+ var msg=h("p",{class:"note",text:""});d.appendChild(msg);
+ d.appendChild(h("button",{class:"pill full",text:"Сохранить и проверить",onclick:function(){
+  try{localStorage.setItem(HK,inp.value.trim())}catch(e){}
+  msg.textContent="Проверяю…";
+  syncWatch(true).then(function(r){msg.textContent=r==="bad"?"Ключ не подошёл. Проверьте, что вставили его целиком.":(r==null?"Сервер пока не отвечает или хранилище не подключено.":"Готово. Получено дней: "+r+". Пока данных от часов может не быть.")})}}));
+ closeBtn(d)})}
+function syncLabel(){var t="";try{t=localStorage.getItem(HS)||""}catch(e){}if(!getKey())return"Часы не подключены";if(!t)return"Часы подключены, данных пока нет";var d=new Date(t);return"Данные с часов обновлены "+d.getDate()+" "+MONTHS[d.getMonth()]+", "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")}
 function garminNow(){var l=listBy("garmin-","_id");return l.length?l[0]:null}
 function openGarmin(){
  var g=garminNow()||{};var f={};
@@ -124,6 +149,8 @@ function renderGarmin(){
  items.forEach(function(it){grid.appendChild(h("button",{class:"tile"+(demo?" dim":""),onclick:openGarmin},[h("div",{class:"l",text:it[0]}),h("div",{class:"n"},[it[1]!=null?String(it[1]).replace(".",","):"—",h("span",{class:"u",text:it[2]?" "+it[2]:""})])]))});
  c.appendChild(grid);
  c.appendChild(h("div",{class:"note",text:demo?"Это пример. Нажмите на любую плитку и введите свои цифры.":"Нажмите на плитку, чтобы поправить цифры."}));
+ c.appendChild(h("div",{class:"row",style:"align-items:center"},[h("div",{class:"note",style:"margin:0",text:syncLabel()}),h("button",{class:"pill gray",style:"flex:none;padding:8px 14px;font-size:14px",text:getKey()?"Обновить":"Подключить",onclick:function(){if(getKey()){syncWatch(false).then(function(r){if(typeof r==="number")toast("Обновлено")})}else connectWatch()}})]));
+ if(getKey())c.appendChild(h("button",{class:"x",style:"font-size:13px;margin-top:6px",text:"Настройки подключения",onclick:connectWatch}));
 }
 
 /* ---------- Лекарства ---------- */
@@ -470,7 +497,7 @@ function render(){
 var _r=render;render=function(){var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&!document.getElementById("dlg").open){return}_r()};
 
 /* ---------- запуск ---------- */
-loadLocal();seedIfNeeded();seedBody();_r();
+loadLocal();seedIfNeeded();seedBody();_r();syncWatch(true);document.addEventListener("visibilitychange",function(){if(!document.hidden)syncWatch(true)});
 
 (async function(){
  try{
